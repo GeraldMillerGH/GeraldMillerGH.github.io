@@ -153,7 +153,37 @@ details table.books{margin-top:6px}
   document.getElementById('clear').addEventListener('click',function(){
     FOUND={};saveFound();document.querySelectorAll('td.chk input').forEach(function(c){c.checked=false;c.closest('tr').classList.remove('found');});updateClear();
   });
-  fetch('library.json',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+  // The list lives in the "Kids Library Books" Google Sheet (Library tab). library.json is only a fallback.
+  var SHEET='https://docs.google.com/spreadsheets/d/14aQyPvOGpFvLIZ3QE4Ui1qW4gPGRA0X4XRbih4X2w_g/gviz/tq?tqx=out:csv&sheet=Library';
+  function csv(t){
+    var rows=[],r=[],f='',q=false;
+    for(var i=0;i<t.length;i++){var c=t[i];
+      if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+      else if(c==='"')q=true; else if(c===','){r.push(f);f='';}
+      else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f='';}
+      else f+=c;}
+    if(f||r.length){r.push(f);rows.push(r);}
+    return rows;
+  }
+  function fromSheet(){
+    return fetch(SHEET,{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+      var rows=csv(t), h=(rows.shift()||[]).map(function(s){return s.trim();});
+      var col=function(n){return h.indexOf(n);};
+      if(col('Title')<0)throw 0;
+      var get=function(r,n){var i=col(n);return i<0?'':(r[i]||'').trim();};
+      var items=[], updated='';
+      rows.forEach(function(r){
+        var title=get(r,'Title'); if(!title)return;
+        var it={title:title,who:get(r,'Who'),kind:get(r,'Type')||'Book',due:get(r,'Due'),status:get(r,'Status')||'Out',
+          returned:get(r,'Returned on'),barcode:get(r,'Barcode'),link:get(r,'Catalog link'),img:get(r,'Cover image')};
+        Object.keys(it).forEach(function(k){if(!it[k])delete it[k];});
+        var e=get(r,'Last library email'); if(e>updated)updated=e;
+        items.push(it);
+      });
+      return {updated:updated,items:items};
+    });
+  }
+  fromSheet().catch(function(){return fetch('library.json',{cache:'no-store'}).then(function(r){return r.json();});}).then(function(d){
     document.getElementById('updated').textContent=d.updated?'Updated '+parse(d.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'';
     var items=d.items||[];
     var open=items.filter(function(i){return i.status!=='Returned';}).sort(function(a,b){
