@@ -27,8 +27,6 @@
         "Avocado oil",
         "Aluminum foil",
         "Parchment paper",
-        "Butter",
-        "Mozzarella balls",
         "Pasta sauce",
         "Peanut butter",
         "Nutella",
@@ -37,6 +35,14 @@
         "Protein shakes",
         "Creatine",
         "Fiber gummies"
+      ]
+    },
+    {
+      "name": "Kitchen",
+      "items": [
+        "Butter",
+        "Mozzarella balls",
+        "Sponges"
       ]
     },
     {
