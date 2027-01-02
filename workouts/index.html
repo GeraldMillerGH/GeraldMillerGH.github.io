@@ -16,6 +16,7 @@ button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:tran
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 main{padding:8px 12px calc(72px + env(safe-area-inset-bottom))}
 h1{font-size:1.5rem;margin:.2em 0}
+main>h2{margin:.7em 0 .1em}
 #warn{position:sticky;top:0;z-index:5;background:#b3261e;color:#fff;padding:8px 12px;font-weight:600}
 .btn{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600}
 .btn.main{background:var(--accent);border-color:var(--accent);color:var(--bg)}
@@ -63,7 +64,8 @@ h1{font-size:1.5rem;margin:.2em 0}
 .field{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:1.05rem}
 input[type=datetime-local].field{-webkit-appearance:none;appearance:none;flex:1;width:auto;min-width:0;min-height:38px;padding:4px 8px;font-size:1rem;color:var(--fg)}
 textarea.field{min-height:190px;font-size:16px;resize:vertical;display:block}
-/* Paste preview */
+/* Add from Claude */
+main>.btn+textarea.field{margin-top:8px}
 .pre h2{font-size:1.05rem;margin:14px 0 2px}
 .pre div{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
 .pre div>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}

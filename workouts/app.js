@@ -290,7 +290,7 @@
   function saved() { return routines.filter(function (r) { return !r.deleted; }).sort(function (a, b) { return a.order - b.order; }); }
   function nextOrder() { return routines.reduce(function (m, r) { return Math.max(m, r.order + 1); }, 0); }
   function drawHome() {
-    main.append(el('h1', { textContent: done.length ? plural(done.length, 'workout') : 'Workouts' }));
+    main.append(el('h1', { textContent: 'Workout Tracker' }));
     if (active) main.append(button('btn main wide', 'Resume ' + active.name, function () { show('workout'); }));
     var list = saved(), ul = el('ul', { className: 'saved' });
     list.forEach(function (r, i) {
@@ -301,11 +301,10 @@
       ul.append(el('li', {}, go, button('icon', '⋯', function () { savedMenu(r, i, list); }, 'Options for ' + r.name)));
     });
     main.append(el('button', { type: 'button', id: 'sheetWarn', className: 'btn wide danger', hidden: !sheetTrouble(), textContent: 'Google Sheet backup isn’t working', onclick: function () { show('backup'); } }));
-    main.append(list.length ? ul : el('p', { className: 'empty', textContent: 'No saved workouts yet. Make one or paste one in.' }));
+    main.append(el('h2', { textContent: 'Start Workout' }), list.length ? ul : el('p', { className: 'empty', textContent: 'No saved workouts yet.' }));
     main.append(el('div', { className: 'row' },
       button('btn', 'New', function () { show('edit', { routine: { id: uid(), v: V, name: '', order: nextOrder(), items: [] } }); }),
-      button('btn', 'Paste', function () { show('paste'); }),
-      button('btn', 'Empty workout', function () { start(null); })), el('div', { className: 'row' },
+      button('btn', 'Add from Claude', function () { show('paste'); })), el('div', { className: 'row' },
       button('btn', 'History', function () { show('history'); }),
       button('btn', 'Backup', function () { show('backup'); })));
   }
@@ -344,12 +343,12 @@
     if (active) {
       choose(active.name + ' is still in progress', [
         ['Resume it', function () { show('workout'); }, 'main'],
-        ['Discard it and start ' + (r ? r.name : 'an empty workout'), function () { discard(); start(r); }, 'danger']
+        ['Discard it and start ' + r.name, function () { discard(); start(r); }, 'danger']
       ]);
       return;
     }
-    active = { id: uid(), v: V, status: 'active', start: Date.now(), end: null, local: localTime(Date.now()), note: '', name: r ? r.name : 'Workout', routine: r ? r.id : null, items: [] };
-    if (r) active.items = r.items.map(function (it) {
+    active = { id: uid(), v: V, status: 'active', start: Date.now(), end: null, local: localTime(Date.now()), note: '', name: r.name, routine: r.id, items: [] };
+    active.items = r.items.map(function (it) {
       var x = newItem({ id: it.ex, name: exName(it.ex), kind: it.kind }, it.n);
       x.group = it.group; x.from = it.id; x.t = { w: it.w, r: it.r, s: it.s, at: it.at };
       return x;
@@ -604,9 +603,39 @@
     ]);
   }
 
-  /* Paste workouts written elsewhere:  exercise | sets x reps (or 45s) | weight */
+  /* Workouts written by Claude:  exercise | sets x reps (or 45s) | weight
+     The request copied for Claude is built here from what's on this device. It goes nowhere but the clipboard. */
+  function claudeRequest() {
+    var did = [];
+    exercises.forEach(function (x) {
+      ['reps', 'time'].forEach(function (kind) {
+        var last = lastBy.get(x.id + kind), it = { kind: kind }, sets = last ? last.sets.filter(function (s) { return s[unit(it)]; }) : [];
+        if (sets.length) did.push({ at: last.at, text: x.name + ': ' + sets.map(function (s) { return setText(it, s); }).join(', ') + ' (' + localTime(last.at).slice(0, 7) + ')' });
+      });
+    });
+    did.sort(function (a, b) { return b.at - a.at; });
+    var now = saved().map(function (r) { return r.name + ': ' + r.items.map(function (it) { return exName(it.ex) + ' ' + it.n + ' sets'; }).join(', '); });
+    return ['Write me a set of workouts. I repeat the same ones for months and add weight or reps as I get stronger, so choose starting numbers I can build on.',
+      'First ask me what equipment I have, how many days a week I train, and anything to avoid. Then write the workouts.', '',
+      'Put all the workouts in one code block, with nothing else in it, in exactly this format:', '',
+      'Workout: Dumbbells A', 'Goblet Squat | 3 x 10 | 35', 'Dead Bug | 2 x 12', 'Plank | 2 x 45s', '',
+      'Each line is: exercise | sets x reps (or seconds) | pounds. Use one number for reps, not a range. Leave off the pounds if there is no weight.',
+      'If an exercise is in my list below, spell it exactly the same way so my history carries over.']
+      .concat(now.length ? ['', 'My workouts now:'] : [], now, did.length ? ['', 'What I did last time for each exercise (pounds × reps, or seconds):'] : [], did.map(function (d) { return d.text; })).join('\n');
+  }
+  function copyRequest() {
+    var text = claudeRequest();
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied. Paste it into a Claude chat.'); }, function () {
+      var d = sheet('Copy this into a Claude chat', true), box = el('textarea', { className: 'field', readOnly: true, value: text });
+      box.setAttribute('aria-label', 'Request for Claude');
+      d.append(box, button('btn wide', 'Done', function () { d.close(); })); d.showModal(); box.focus(); box.select();
+    });
+  }
   function parsePaste(text) {
     var out = [], bad = [], cur = null;
+    // A whole reply copied at once: only the code blocks matter.
+    var blocks = text.match(/```[^\n]*\n[\s\S]*?```/g);
+    if (blocks) text = blocks.map(function (b) { return b.replace(/^```[^\n]*\n/, '').replace(/```$/, ''); }).join('\n');
     text.split(/\r?\n/).forEach(function (raw) {
       var line = clean(raw.replace(/\*\*|`/g, '').replace(/^\s*(?:[-•*]\s+|\d+[.)]\s+|#+\s+)/, ''));
       if (!line) return;
@@ -622,7 +651,7 @@
     return { list: out.filter(function (x) { return x.items.length; }), bad: bad };
   }
   function drawPaste() {
-    var box = el('textarea', { className: 'field', spellcheck: false, placeholder: 'Workout: Dumbbells A\nGoblet Squat | 3 x 10 | 35\nDead Bug | 2 x 12\nPlank | 2 x 45s' });
+    var box = el('textarea', { className: 'field', spellcheck: false, placeholder: 'Paste Claude’s answer here\n\nWorkout: Dumbbells A\nGoblet Squat | 3 x 10 | 35\nDead Bug | 2 x 12\nPlank | 2 x 45s' });
     box.setAttribute('aria-label', 'Workouts to paste');
     var pre = el('div', { className: 'pre' }), save = button('btn main', 'Save', keep), res;
     function draw() {
@@ -667,8 +696,8 @@
       write(ops); show('home');
     }
     box.oninput = draw;
-    main.append(topBar('Paste workouts', function () { show('home'); }, save), box, pre);
-    draw(); box.focus();
+    main.append(topBar('Add from Claude', function () { show('home'); }, save), button('btn wide', 'Copy request for Claude', copyRequest), box, pre);
+    draw();
   }
 
   /* History */
