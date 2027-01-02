@@ -6,7 +6,7 @@
        item    {id, ex, kind, group, n, w, r, s, at}   n sets; targets w/r/s last changed at "at"
      workouts  {id, v, status, start, end, local, name, note, routine, items}
                  status: 'active', 'done' or 'deleted' (only a marker is left, so an import won't re-add it)
-                 local: the clock time where you were, "2026-01-31 18:05:00"
+                 start: the first checked set; local: the clock time where you were, "2026-01-31 18:05:00"
        item    {id, ex, name, kind, group, note, t, from, sets}
        set     {id, w, r, s, done, at}          pounds, reps, seconds
                  from Strong, when present: type (W warm-up, D drop, F failure), dist, rpe
@@ -426,6 +426,10 @@
           var h = hint(it, i), v = s[u] != null ? s[u] : h.u;
           if (v == null) { r.u.focus(); return; }
           s[u] = v; if (s.w == null) s.w = h.w;
+          // The clock starts with the first checked set, so opening a workout early doesn't count.
+          if (!active.items.some(function (x) { return x.sets.some(function (y) { return y.done; }); })) {
+            active.start = Date.now(); active.local = localTime(active.start);
+          }
           s.done = true; s.at = Date.now();
           r.w.value = s.w == null ? '' : s.w; r.u.value = v;
           if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();

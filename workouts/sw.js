@@ -1,7 +1,7 @@
 /* Lets the Workouts page open with no signal. It only controls /workouts/.
    CHANGE THIS VERSION whenever index.html, app.js, icon.png or ../style.css changes;
    otherwise phones keep using the old copy. It never touches saved workouts. */
-var VERSION = 'workouts-3';
+var VERSION = 'workouts-4';
 var FILES = ['./', 'app.js', 'icon.png', '../style.css'];
 
 self.addEventListener('install', function (e) {
